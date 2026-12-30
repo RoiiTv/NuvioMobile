@@ -31,6 +31,9 @@ jobs:
       KOTLIN_DAEMON_JVMARGS: -Xmx2048M
       NUVIO_GRADLE_JVMARGS: -Xmx4608M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M
       NUVIO_KOTLIN_NATIVE_JVMARGS: -Xmx4608M
+      NUVIO_SUPABASE_URL: https://sxkxcxaxlotkuqysndll.supabase.co
+      NUVIO_SUPABASE_ANON_KEY: sb_publishable_HoYD4ILZo5Ut_ofHCgGe3A_0Jejngfd
+      NUVIO_SUPABASE_FALLBACK_URL: https://sxkxcxaxlotkuqysndll.supabase.co
 
     steps:
       - name: Check out source
@@ -53,6 +56,14 @@ jobs:
           restore-keys: |
             konan-${{ runner.os }}-${{ runner.arch }}-
 
+      - name: Write local.properties for Supabase
+        run: |
+          cat << 'EOF' > local.properties
+          NUVIO_SUPABASE_URL=https://sxkxcxaxlotkuqysndll.supabase.co
+          NUVIO_SUPABASE_ANON_KEY=sb_publishable_HoYD4ILZo5Ut_ofHCgGe3A_0Jejngfd
+          NUVIO_SUPABASE_FALLBACK_URL=https://sxkxcxaxlotkuqysndll.supabase.co
+          EOF
+
       - name: Rename display name to Roi
         run: |
           if [ -f iosApp/iosApp/Info.plist ]; then
@@ -61,7 +72,6 @@ jobs:
           fi
           if [ -f iosApp/iosApp.xcodeproj/project.pbxproj ]; then
             sed -i '' -E 's/(INFOPLIST_KEY_CFBundleDisplayName = )[^;]+;/\1"Roi";/g' iosApp/iosApp.xcodeproj/project.pbxproj || true
-            sed -i '' -E 's/(PRODUCT_NAME = )Nuvio;/\1Roi;/g' iosApp/iosApp.xcodeproj/project.pbxproj || true
           fi
 
       - name: Prepare iOS dependencies
