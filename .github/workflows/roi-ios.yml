@@ -142,6 +142,17 @@ jobs:
             sed -i '' -E 's/(INFOPLIST_KEY_CFBundleDisplayName = )[^;]+;/\1"Roi";/g' iosApp/iosApp.xcodeproj/project.pbxproj || true
           fi
 
+      - name: Apply Roi Purple Theme
+        run: |
+          THEME="composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/Theme.kt"
+          COLORS="composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/ThemeColors.kt"
+          if [ -f "$THEME" ]; then
+            sed -i '' -e 's/AppTheme\.WHITE/AppTheme.VIOLET/g' -e 's/ThemeColors\.White/ThemeColors.Violet/g' "$THEME"
+          fi
+          if [ -f "$COLORS" ]; then
+            sed -i '' -e 's/0xFF8E24AA/0xFF8E52C4/g' -e 's/#8E24AA/#8E52C4/g' -e 's/0xFF6A1B9A/0xFF724BA6/g' -e 's/0xFFAB47BC/0xFFA975DB/g' "$COLORS"
+          fi
+
       - name: Prepare iOS dependencies
         run: ./scripts/prepare-ios-dependencies.sh
 
