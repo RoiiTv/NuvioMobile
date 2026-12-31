@@ -58,17 +58,85 @@ jobs:
 
       - name: Write local.properties for Supabase
         run: |
-          cat << 'EOF' > local.properties
+          cat << 'EOF_SB' > local.properties
           NUVIO_SUPABASE_URL=https://sxkxcxaxlotkuqysndll.supabase.co
           NUVIO_SUPABASE_ANON_KEY=sb_publishable_HoYD4ILZo5Ut_ofHCgGe3A_0Jejngfd
           NUVIO_SUPABASE_FALLBACK_URL=https://sxkxcxaxlotkuqysndll.supabase.co
-          EOF
+          EOF_SB
 
-      - name: Rename display name to Roi
+      - name: Full Roi Rebrand (Icon, Logos, Name, Strings)
         run: |
+          python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet pillow || python3 -m pip install --break-system-packages --quiet pillow
+          python3 - << 'PYREBRAND'
+          import glob, os, re
+          from PIL import Image, ImageDraw, ImageFont
+
+          def load_serif(size):
+              candidates = [
+                  "/System/Library/Fonts/Supplemental/Georgia Bold.ttf",
+                  "/System/Library/Fonts/Supplemental/Times New Roman Bold.ttf",
+                  "/System/Library/Fonts/NewYork.ttf",
+                  "/System/Library/Fonts/Times.ttc",
+                  "/Library/Fonts/Georgia Bold.ttf",
+              ]
+              for p in candidates:
+                  try:
+                      return ImageFont.truetype(p, size)
+                  except Exception:
+                      pass
+              return ImageFont.load_default()
+
+          # 1. Replace iOS App Icon (1024x1024 RGB, lavender bg + violet serif Roi)
+          icon_path = "iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/app-icon-1024.png"
+          if os.path.exists(os.path.dirname(icon_path)):
+              icon = Image.new("RGB", (1024, 1024), (0xED, 0xE6, 0xF9))
+              draw = ImageDraw.Draw(icon)
+              font = load_serif(420)
+              text = "Roi"
+              bbox = draw.textbbox((0, 0), text, font=font)
+              tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+              draw.text(((1024 - tw) / 2 - bbox[0], (1024 - th) / 2 - bbox[1]), text, fill=(0x72, 0x4B, 0xA6), font=font)
+              icon.save(icon_path, "PNG")
+              print("Updated AppIcon:", icon_path)
+
+          # 2. Replace all in-app wordmark logos with Roi wordmark
+          wm_files = glob.glob("composeApp/src/commonMain/composeResources/drawable/app_logo_wordmark*.png")
+          for wf in wm_files:
+              try:
+                  old = Image.open(wf)
+                  w, h = old.size
+              except Exception:
+                  w, h = 1085, 344
+              wm = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+              dw = ImageDraw.Draw(wm)
+              wfont = load_serif(int(h * 0.72))
+              wb = dw.textbbox((0, 0), "Roi", font=wfont)
+              ww, wh = wb[2] - wb[0], wb[3] - wb[1]
+              dw.text(((w - ww) / 2 - wb[0], (h - wh) / 2 - wb[1]), "Roi", fill=(0xED, 0xE6, 0xF9, 255), font=wfont)
+              wm.save(wf, "PNG")
+              print("Updated wordmark:", wf)
+
+          # 3. Replace user-facing "Nuvio" -> "Roi" inside XML strings (preserve URLs & technical IDs)
+          for xml_path in glob.glob("composeApp/src/commonMain/composeResources/values*/strings.xml"):
+              with open(xml_path, "r", encoding="utf-8") as f:
+                  content = f.read()
+              def replace_text_only(match):
+                  prefix, inner, suffix = match.group(1), match.group(2), match.group(3)
+                  if "http://" in inner or "https://" in inner or "nuvio.tv" in inner.lower() or "api.nuvio" in inner.lower():
+                      return match.group(0)
+                  inner = inner.replace("Nuvio Mobile", "Roi").replace("NuvioTV", "Roi").replace("Nuvio", "Roi")
+                  inner = inner.replace("نوفا", "روي").replace("نوفيو", "روي")
+                  return prefix + inner + suffix
+              new_content = re.sub(r'(<string\b[^>]*>)(.*?)(</string>)', replace_text_only, content, flags=re.DOTALL)
+              if new_content != content:
+                  with open(xml_path, "w", encoding="utf-8") as f:
+                      f.write(new_content)
+                  print("Updated strings:", xml_path)
+          PYREBRAND
           if [ -f iosApp/iosApp/Info.plist ]; then
             /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Roi" iosApp/iosApp/Info.plist 2>/dev/null || \
             /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Roi" iosApp/iosApp/Info.plist 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Set :CFBundleName Roi" iosApp/iosApp/Info.plist 2>/dev/null || true
           fi
           if [ -f iosApp/iosApp.xcodeproj/project.pbxproj ]; then
             sed -i '' -E 's/(INFOPLIST_KEY_CFBundleDisplayName = )[^;]+;/\1"Roi";/g' iosApp/iosApp.xcodeproj/project.pbxproj || true
@@ -94,5 +162,5 @@ jobs:
           gh release create "roi-ios-${GITHUB_RUN_NUMBER}" Roi.ipa \
             --repo "$GITHUB_REPOSITORY" \
             --title "Roi iOS ${GITHUB_RUN_NUMBER}" \
-            --notes "Roi unsigned IPA (${IOS_CONFIGURATION})" \
+            --notes "Roi unsigned IPA (${IOS_CONFIGURATION}) - Full Roi Branding" \
             --latest
